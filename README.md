@@ -1,7 +1,7 @@
 # Inventory Reporter
 
 **Plugin slug:** `ss-inventory-reporter`
-**Version:** 1.3.2
+**Version:** 1.3.3
 **Author:** Humanear, Inc.
 **Requires:** WordPress 6.0+, WooCommerce (current stable), PHP 8.0+
 
@@ -188,7 +188,7 @@ This plugin follows all WordPress coding standards and security best practices:
 - **CSRF protection** — WordPress nonces on all form submissions and the CSV export.
 - **SQL injection prevention** — `$wpdb->prepare()` with typed placeholders on all queries.
 - **XSS prevention** — `esc_html()`, `esc_attr()`, `esc_url()` at every output point.
-- **CSV injection prevention** — leading formula-trigger characters stripped from all CSV values.
+- **CSV injection prevention** — any cell value beginning with a formula trigger (`=`, `+`, `-`, `@`, tab, or carriage return) is prefixed with a single quote, neutralizing it in spreadsheet apps while preserving the original value.
 - **Input sanitization** — every filter input is sanitized and/or whitelist-validated before use.
 
 ---

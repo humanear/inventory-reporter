@@ -5,6 +5,18 @@ All notable changes to **Inventory Reporter** are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.3.3] - 2026-06-25
+### Security
+- Hardened the CSV export against formula/CSV injection: a cell that begins with
+  a trigger character (`=`, `+`, `-`, `@`, tab, or carriage return) is now
+  prefixed with a single quote instead of having the character stripped. The
+  quote neutralizes the cell in Excel/LibreOffice/Google Sheets while preserving
+  the original value, and the trigger list now also covers tab and carriage
+  return.
+### Fixed
+- Data-fidelity bug in the CSV export where a leading `-` was removed from values
+  (e.g. a negative/backordered stock quantity like `-3`, or a SKU such as `-100`).
+
 ## [1.3.2] - 2026-06-24
 ### Added
 - Each SKU in the SKU column filter now shows its Units Sold quantity for the

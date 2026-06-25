@@ -3,7 +3,7 @@
  * Plugin Name:  Inventory Reporter
  * Plugin URI:   https://humanear.com
  * Description:  WooCommerce inventory reporting tool with sales history, filtering, and CSV export. Admin-only. Read-only — does not modify stock levels.
- * Version:      1.3.2
+ * Version:      1.3.3
  * Author:       Humanear, Inc.
  * Author URI:   https://humanear.com
  * License:      GPL-2.0+
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // ============================================================
 
 /** Plugin version string — used for asset cache-busting. */
-define( 'SS_INV_VERSION', '1.3.2' );
+define( 'SS_INV_VERSION', '1.3.3' );
 
 /** Absolute path to this plugin's directory (with trailing slash). */
 define( 'SS_INV_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );

@@ -15,9 +15,11 @@
  *  3. HTTP headers: Content-Type, Content-Disposition, Pragma, Expires are all set
  *     to force a file download and prevent the browser from rendering the CSV as a page.
  *
- *  4. CSV injection prevention: Every cell value is passed through sanitize_csv_cell()
- *     which strips leading '=', '+', '-', '@' characters. These characters trigger
- *     formula execution in Excel/LibreOffice if present at the start of a cell value.
+ *  4. CSV injection prevention: Every cell value is passed through sanitize_csv_cell(),
+ *     which prefixes a single quote when a value begins with a formula trigger
+ *     ('=', '+', '-', '@', tab or carriage return). Those characters trigger formula
+ *     execution in Excel/LibreOffice at the start of a cell; the quote neutralizes
+ *     them while preserving the original value.
  *
  *  5. exit() is called immediately after all output is written. This prevents WordPress
  *     from generating any additional output after the CSV stream.
@@ -194,16 +196,20 @@ class SS_CSV_Export {
 	/**
 	 * Sanitize a single CSV cell value to prevent formula injection attacks.
 	 *
-	 * Spreadsheet applications (Excel, LibreOffice, Google Sheets) will execute
-	 * formulas in cells that begin with '=', '+', '-', or '@'. If a product name
-	 * or description contains such a character at the start (e.g. "=SUM(A1:A10)"
-	 * or "-1+1+1" entered as a product name), it could be used to:
+	 * Spreadsheet applications (Excel, LibreOffice, Google Sheets) may execute a
+	 * cell as a formula if its first character is '=', '+', '-' or '@' — and some
+	 * apps also treat a leading TAB (0x09) or carriage return (0x0D) as a trigger.
+	 * A value like "=SUM(A1:A10)" or a DDE payload entered as a product name could:
 	 *  - Execute macros or DDE (Dynamic Data Exchange) commands.
 	 *  - Exfiltrate data by making HTTP requests from within the spreadsheet.
 	 *  - Crash the spreadsheet application.
 	 *
-	 * Mitigation: strip all leading instances of these characters.
-	 * We use ltrim() with these four characters.
+	 * Mitigation: if the value begins with a trigger character, prefix it with a
+	 * single quote. Spreadsheet apps treat a leading apostrophe as "this cell is
+	 * text" and hide it, so the cell is neutralized WITHOUT losing data. This is
+	 * preferred over stripping the characters, which would corrupt legitimate
+	 * values — e.g. a SKU of "-100" or a negative (backordered) stock quantity
+	 * like "-3" would otherwise have its leading "-" removed.
 	 *
 	 * Reference: OWASP CSV Injection — https://owasp.org/www-community/attacks/CSV_Injection
 	 *
@@ -214,10 +220,16 @@ class SS_CSV_Export {
 		// Cast to string first so numeric values work correctly.
 		$value = (string) $value;
 
-		// Strip leading formula-trigger characters using ltrim().
-		// ltrim() with a character mask removes ALL leading occurrences of those chars,
-		// so "==+@-value" becomes "value". This is the correct, secure approach.
-		$value = ltrim( $value, '=+-@' );
+		// If the first character is a formula trigger, prefix the cell with a single
+		// quote to neutralize it while preserving the original value. We check the
+		// raw first byte; every trigger character is single-byte ASCII, so this is
+		// safe for multibyte (UTF-8) values too.
+		if ( '' !== $value ) {
+			$triggers = array( '=', '+', '-', '@', "\t", "\r" );
+			if ( in_array( $value[0], $triggers, true ) ) {
+				$value = "'" . $value;
+			}
+		}
 
 		return $value;
 	}
