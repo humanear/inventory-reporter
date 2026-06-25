@@ -1,0 +1,464 @@
+/**
+ * WooCommerce Inventory Reporter — Admin Styles
+ *
+ * Minimal CSS that complements WP Admin's native styles.
+ * We rely on .wp-list-table and native WP Admin classes as much as possible
+ * and only add custom rules where they add clear value.
+ *
+ * Colors are kept close to WP Admin defaults to avoid visual jarring.
+ */
+
+/* ============================================================
+   FILTER TOOLBAR
+   ============================================================ */
+
+.ss-toolbar {
+	margin: 16px 0 12px;
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	border-radius: 3px;
+	padding: 14px 16px;
+}
+
+/* The horizontal row of filter controls. */
+.ss-toolbar-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 12px;
+}
+
+/* Individual label + input group. */
+.ss-filter-group {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.ss-filter-group label {
+	font-size: 12px;
+	font-weight: 600;
+	color: #3c434a;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
+.ss-filter-group select,
+.ss-filter-group input[type="search"],
+.ss-filter-group input[type="date"] {
+	min-width: 150px;
+	max-width: 220px;
+}
+
+/* Search field can be a bit wider. */
+.ss-filter-search input[type="search"] {
+	min-width: 200px;
+}
+
+/* Custom date range group — two date inputs side by side. */
+.ss-custom-dates {
+	flex-direction: row;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: flex-end;
+}
+
+.ss-custom-dates label {
+	flex-basis: 100%;
+	margin-bottom: 0;
+}
+
+.ss-custom-dates input[type="date"] {
+	min-width: 130px;
+}
+
+/* Action buttons group — vertically aligned to bottom of row. */
+.ss-filter-actions {
+	flex-direction: row;
+	gap: 6px;
+}
+
+/* Right-aligned group for Export and Refresh. */
+.ss-filter-right {
+	margin-left: auto;
+	flex-direction: row;
+	gap: 6px;
+}
+
+/* ============================================================
+   SUMMARY METRICS BAR
+   ============================================================ */
+
+.ss-summary-bar {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0;
+	margin: 0 0 16px;
+	border: 1px solid #c3c4c7;
+	border-radius: 3px;
+	background: #fff;
+	overflow: hidden;
+}
+
+.ss-metric {
+	flex: 1 1 auto;
+	padding: 14px 20px;
+	text-align: center;
+	border-right: 1px solid #c3c4c7;
+}
+
+.ss-metric:last-child {
+	border-right: none;
+}
+
+.ss-metric-value {
+	display: block;
+	font-size: 28px;
+	font-weight: 700;
+	line-height: 1;
+	color: #1d2327;
+	margin-bottom: 4px;
+}
+
+.ss-metric-label {
+	display: block;
+	font-size: 11px;
+	color: #646970;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+/* Warning metric (Out of Stock) — draws attention with a warmer color. */
+.ss-metric-warning .ss-metric-value {
+	color: #d63638;
+}
+
+/* ============================================================
+   INVENTORY TABLE
+   ============================================================ */
+
+.ss-inventory-table {
+	margin-top: 0;
+}
+
+/* Column widths — tune to keep the table readable. */
+.ss-inventory-table .ss-col-name    { width: 22%; }
+.ss-inventory-table .ss-col-sku     { width: 10%; }
+.ss-inventory-table .ss-col-type    { width: 18%; }
+.ss-inventory-table .ss-col-cat     { width: 12%; }
+.ss-inventory-table .ss-col-status  { width: 10%; }
+.ss-inventory-table .ss-col-qty     { width: 8%;  text-align: right; }
+.ss-inventory-table .ss-col-sold    { width: 10%; text-align: right; }
+.ss-inventory-table .ss-col-last-sale { width: 10%; }
+
+/* Right-align numeric column headers too. */
+.ss-inventory-table th.ss-col-qty,
+.ss-inventory-table th.ss-col-sold {
+	text-align: right;
+}
+
+/* ============================================================
+   STOCK STATUS BADGES
+   ============================================================ */
+
+.ss-status {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 2px;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+.ss-status-instock {
+	background: #edfaef;
+	color: #1a7a1e;
+	border: 1px solid #b8e6bb;
+}
+
+.ss-status-outofstock {
+	background: #fde8e8;
+	color: #8a1f1f;
+	border: 1px solid #f5b8b8;
+}
+
+.ss-status-onbackorder {
+	background: #fef8e6;
+	color: #7a5c00;
+	border: 1px solid #f5dfa0;
+}
+
+/* ============================================================
+   PAGINATION
+   ============================================================ */
+
+.ss-pagination {
+	margin-top: 12px;
+	margin-bottom: 8px;
+}
+
+.ss-pagination .paging-input {
+	display: inline-block;
+	padding: 0 8px;
+	font-size: 13px;
+	color: #3c434a;
+	line-height: 28px; /* Match WP button height. */
+}
+
+/* ============================================================
+   EMPTY / ERROR STATES
+   ============================================================ */
+
+.ss-no-results {
+	margin: 16px 0;
+	padding: 12px 16px;
+	background: #f6f7f7;
+	border-left: 4px solid #646970;
+	font-style: italic;
+	color: #3c434a;
+}
+
+/* ============================================================
+   EXPORT BUTTON — subtle differentiation from Apply Filters
+   ============================================================ */
+
+.ss-export-btn {
+	background: #f0f0f1;
+}
+
+.ss-refresh-btn {
+	color: #646970;
+}
+
+/* ============================================================
+   MULTI-CATEGORY CHECKBOX LIST
+   ============================================================ */
+
+.ss-filter-categories {
+	min-width: 180px;
+}
+
+/* Scrollable box holding the category checkboxes. */
+.ss-category-box {
+	max-height: 116px;
+	overflow-y: auto;
+	border: 1px solid #8c8f94;
+	border-radius: 3px;
+	background: #fff;
+	padding: 6px 8px;
+	min-width: 180px;
+}
+
+/* Each checkbox + label pair, one per line.
+   Selector is scoped to .ss-filter-categories so it out-specifies the
+   uppercase ".ss-filter-group label" rule and these read as normal text. */
+.ss-filter-categories .ss-cat-option {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: normal;
+	color: #1d2327;
+	padding: 2px 0;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.ss-cat-option input[type="checkbox"] {
+	margin: 0;
+}
+
+.ss-category-empty {
+	font-size: 13px;
+	color: #646970;
+	font-style: italic;
+}
+
+/* Small helper text under the category box. */
+.ss-category-hint {
+	display: block;
+	margin-top: 4px;
+	font-size: 11px;
+	color: #646970;
+	text-transform: none;
+	letter-spacing: normal;
+	font-weight: 400;
+}
+
+/* ============================================================
+   SORTABLE COLUMN HEADERS
+   ============================================================ */
+
+/* The header link fills the cell and inherits the header text color. */
+.ss-inventory-table th.sortable a,
+.ss-inventory-table th.sorted a {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	text-decoration: none;
+	color: inherit;
+}
+
+.ss-inventory-table th.sortable,
+.ss-inventory-table th.sorted {
+	cursor: pointer;
+}
+
+/* The active (sorted) column header is slightly emphasized. */
+.ss-inventory-table th.sorted a {
+	font-weight: 700;
+}
+
+/* Arrow indicator — only rendered on the active column (see ::after rules). */
+.ss-inventory-table th .ss-sort-arrow {
+	font-size: 10px;
+	line-height: 1;
+	color: #2271b1;
+}
+
+.ss-inventory-table th.sorted.asc  .ss-sort-arrow::after { content: "\25B2"; } /* up arrow   */
+.ss-inventory-table th.sorted.desc .ss-sort-arrow::after { content: "\25BC"; } /* down arrow */
+
+/* Keep the numeric column header links right-aligned to match their cells. */
+.ss-inventory-table th.ss-col-qty a,
+.ss-inventory-table th.ss-col-sold a {
+	justify-content: flex-end;
+	width: 100%;
+}
+
+/* ============================================================
+   COLUMN-LEVEL SKU FILTER ROW
+   ============================================================ */
+
+/* The filter strip sits just under the clickable header row. */
+.ss-inventory-table .ss-col-filter-row th {
+	padding: 4px 8px 6px;
+	background: #f6f7f7;
+	border-top: 1px solid #e0e0e0;
+	font-weight: 400;
+	overflow: visible; /* don't clip the floating SKU dropdown panel */
+}
+
+/* SKU multi-select dropdown (native <details>) in the SKU column header. */
+.ss-inventory-table .ss-sku-filter {
+	position: relative;
+	font-weight: 400;
+}
+
+.ss-sku-filter-toggle {
+	display: inline-block;
+	cursor: pointer;
+	font-size: 12px;
+	color: #2271b1;
+	list-style: none;          /* hide the default disclosure triangle */
+	user-select: none;
+	white-space: nowrap;
+}
+.ss-sku-filter-toggle::-webkit-details-marker { display: none; } /* Safari/Chrome */
+.ss-sku-filter-toggle::after {
+	content: " \25BE";         /* ▾ caret */
+	font-size: 10px;
+}
+
+/* The floating panel — absolutely positioned so it overlays the rows below. */
+.ss-sku-filter-panel {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	z-index: 30;
+	margin-top: 4px;
+	min-width: 200px;
+	max-width: 320px;
+	background: #fff;
+	border: 1px solid #8c8f94;
+	border-radius: 3px;
+	box-shadow: 0 2px 8px rgba( 0, 0, 0, 0.15 );
+	padding: 8px;
+}
+
+/* Scrollable list of SKU checkboxes. */
+.ss-sku-options {
+	max-height: 220px;
+	overflow-y: auto;
+	margin-bottom: 8px;
+}
+
+.ss-sku-option {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12px;
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: normal;
+	color: #1d2327;
+	padding: 2px 0;
+	cursor: pointer;
+	white-space: nowrap;
+}
+.ss-sku-option input[type="checkbox"] { margin: 0; }
+
+/* The Units Sold quantity shown in parentheses after each SKU, e.g. "1156 (12)". */
+.ss-sku-option .ss-sku-qty {
+	color: #646970;
+	font-variant-numeric: tabular-nums;
+}
+
+.ss-sku-filter-actions {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	border-top: 1px solid #e0e0e0;
+	padding-top: 8px;
+}
+
+.ss-sku-clear {
+	font-size: 12px;
+	text-decoration: none;
+}
+
+.ss-sku-empty {
+	margin: 0;
+	font-size: 12px;
+	color: #646970;
+	font-style: italic;
+}
+
+/* Empty-state message cell (shown inside the table body when no rows match). */
+.ss-inventory-table .ss-no-results-cell {
+	padding: 18px 12px;
+	text-align: center;
+	font-style: italic;
+	color: #646970;
+	background: #fff;
+}
+
+/* ============================================================
+   "HIDE 0 UNITS SOLD" CHECKBOX
+   ============================================================ */
+
+.ss-filter-checkbox {
+	justify-content: center;
+}
+
+/* Scoped to .ss-filter-checkbox so it out-specifies the uppercase
+   ".ss-filter-group label" rule and reads as normal sentence text. */
+.ss-filter-checkbox .ss-checkbox-label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: normal;
+	color: #1d2327;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.ss-filter-checkbox .ss-checkbox-label input[type="checkbox"] {
+	margin: 0;
+}

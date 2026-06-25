@@ -1,0 +1,51 @@
+# Changelog
+
+All notable changes to **Inventory Reporter** are documented here.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/),
+and this project adheres to [Semantic Versioning](https://semver.org/).
+
+## [1.3.2] - 2026-06-24
+### Added
+- Each SKU in the SKU column filter now shows its Units Sold quantity for the
+  selected period in parentheses, e.g. `1156 (12)`.
+
+## [1.3.1] - 2026-06-24
+### Changed
+- Reworked the SKU column filter into a multi-select checklist. Opening the
+  **Filter SKUs** dropdown lists every SKU in the current category/date/stock
+  result set; tick any number and apply to narrow the table to just those.
+  Replaces the previous free-text "contains" SKU box.
+
+## [1.3.0] - 2026-06-24
+### Added
+- Column-level SKU filter (initial version: a free-text "contains" match).
+- **Hide 0 units sold** toggle in the toolbar to drop products with no sales
+  in the selected period.
+### Changed
+- CSV export filename is now `YYYY.MM.DD-{site-slug}-inventory-report.csv`
+  (e.g. `2026.06.24-sioux-city-tarp-inventory-report.csv`).
+
+## [1.2.0] - 2026-06-24
+### Added
+- Click-to-sort on every column header (ascending/descending), applied across
+  the full result set and reflected in the CSV export.
+- Multi-category filtering via a checkbox list (matches any selected category,
+  child categories included).
+
+## [1.1.1] - 2026-06-24
+### Fixed
+- Variable (parent) products no longer appear as phantom "Simple" rows above
+  their variations. Parents are now detected by their variation relationship
+  rather than a stored product-type label.
+
+## [1.1.0] - 2026-06-24
+### Changed
+- White-labeled the report: the page title now uses the site's own name, and
+  all branding was made generic.
+
+## [1.0.0] - 2026-06-24
+### Added
+- Initial release: WooCommerce inventory report with stock levels, sales
+  history by period, category/stock/search filters, summary metrics,
+  pagination, and CSV export. Read-only; never modifies stock.

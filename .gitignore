@@ -1,0 +1,31 @@
+# ---- macOS ----
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+
+# ---- Editors / IDEs ----
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.code-workspace
+
+# ---- Build artifacts / packaged releases ----
+# The distributable .zip is attached to GitHub Releases, not committed here.
+*.zip
+*.tar.gz
+
+# ---- Backups / scratch ----
+*.bak
+*.backup
+*.backup-*
+*~
+
+# ---- Dependency dirs (not used today, ignored for safety) ----
+node_modules/
+vendor/
+
+# ---- Logs ----
+*.log
