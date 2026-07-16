@@ -3,7 +3,7 @@
  * Plugin Name:  Inventory Reporter
  * Plugin URI:   https://humanear.com
  * Description:  WooCommerce inventory reporting tool with sales history, filtering, and CSV export. Admin-only. Read-only — does not modify stock levels.
- * Version:      1.3.3
+ * Version:      1.4.1
  * Author:       Humanear, Inc.
  * Author URI:   https://humanear.com
  * License:      GPL-2.0+
@@ -28,7 +28,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 // ============================================================
 
 /** Plugin version string — used for asset cache-busting. */
-define( 'SS_INV_VERSION', '1.3.3' );
+define( 'SS_INV_VERSION', '1.4.1' );
 
 /** Absolute path to this plugin's directory (with trailing slash). */
 define( 'SS_INV_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
@@ -473,6 +473,10 @@ class SS_Inventory_Reporter {
 			'product_name', 'sku', 'type_string', 'categories',
 			'stock_status', 'stock_qty', 'units_sold', 'last_sale',
 		);
+		// Add the price columns too (price_retail + price_{role} for each dealer role).
+		foreach ( array_keys( SS_Inventory_Query::get_price_columns() ) as $price_tier_key ) {
+			$allowed_orderby[] = 'price_' . $price_tier_key;
+		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$orderby_raw = isset( $_GET['orderby'] ) ? sanitize_text_field( wp_unslash( $_GET['orderby'] ) ) : 'product_name';
 		$orderby     = in_array( $orderby_raw, $allowed_orderby, true ) ? $orderby_raw : 'product_name';
@@ -516,6 +520,25 @@ class SS_Inventory_Reporter {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$hide_zero_sold = isset( $_GET['hide_zero_sold'] ) && '1' === $_GET['hide_zero_sold'];
 
+		// ----------------------------------------------------------
+		// PRICE FILTER — min/max range on a chosen price tier (Retail or a dealer role).
+		// price_tier is whitelisted to 'retail' or a configured role slug ('' = off).
+		// price_min / price_max are kept as numeric strings ('' when unset). Applied as a
+		// DISPLAY filter in PHP (see SS_Inventory_Query::filter_by_price()), never in SQL.
+		// ----------------------------------------------------------
+		$allowed_price_tiers = array_keys( SS_Inventory_Query::get_price_columns() );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$price_tier_raw = isset( $_GET['price_tier'] ) ? sanitize_text_field( wp_unslash( $_GET['price_tier'] ) ) : '';
+		$price_tier     = in_array( $price_tier_raw, $allowed_price_tiers, true ) ? $price_tier_raw : '';
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$price_min_raw = isset( $_GET['price_min'] ) ? sanitize_text_field( wp_unslash( $_GET['price_min'] ) ) : '';
+		$price_min     = is_numeric( $price_min_raw ) ? (string) (float) $price_min_raw : '';
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$price_max_raw = isset( $_GET['price_max'] ) ? sanitize_text_field( wp_unslash( $_GET['price_max'] ) ) : '';
+		$price_max     = is_numeric( $price_max_raw ) ? (string) (float) $price_max_raw : '';
+
 		return array(
 			'date_range'     => $date_range,
 			'date_from'      => $date_from,
@@ -530,6 +553,9 @@ class SS_Inventory_Reporter {
 			'order'          => $order,
 			'sku'            => $sku,
 			'hide_zero_sold' => $hide_zero_sold,
+			'price_tier'     => $price_tier,
+			'price_min'      => $price_min,
+			'price_max'      => $price_max,
 		);
 	}
 

@@ -141,15 +141,19 @@
 	margin-top: 0;
 }
 
-/* Column widths — tune to keep the table readable. */
-.ss-inventory-table .ss-col-name    { width: 22%; }
-.ss-inventory-table .ss-col-sku     { width: 10%; }
-.ss-inventory-table .ss-col-type    { width: 18%; }
-.ss-inventory-table .ss-col-cat     { width: 12%; }
-.ss-inventory-table .ss-col-status  { width: 10%; }
-.ss-inventory-table .ss-col-qty     { width: 8%;  text-align: right; }
-.ss-inventory-table .ss-col-sold    { width: 10%; text-align: right; }
-.ss-inventory-table .ss-col-last-sale { width: 10%; }
+/* Column widths — tune to keep the table readable.
+   The 8 base columns sum to ~72%, leaving ~28% for the 4 price columns
+   (Retail + 3 dealer roles), so nothing collapses under the fixed table layout. */
+.ss-inventory-table .ss-col-name    { width: 16%; }
+.ss-inventory-table .ss-col-sku     { width: 8%; }
+.ss-inventory-table .ss-col-type    { width: 11%; }
+.ss-inventory-table .ss-col-cat     { width: 9%; }
+.ss-inventory-table .ss-col-status  { width: 8%; }
+.ss-inventory-table .ss-col-qty     { width: 5%;  text-align: right; }
+.ss-inventory-table .ss-col-sold    { width: 7%; text-align: right; }
+.ss-inventory-table .ss-col-last-sale { width: 8%; }
+/* Price columns: Retail + each dealer role. ~7% each so they stay visible. */
+.ss-inventory-table .ss-col-price   { width: 7%; }
 
 /* Right-align numeric column headers too. */
 .ss-inventory-table th.ss-col-qty,
@@ -461,4 +465,53 @@
 
 .ss-filter-checkbox .ss-checkbox-label input[type="checkbox"] {
 	margin: 0;
+}
+
+/* ============================================================
+   PRICE COLUMNS + PRICE FILTER
+   ============================================================ */
+
+/* Right-align the price column headers and cells (they're numeric). */
+.ss-inventory-table th.ss-col-price,
+.ss-inventory-table td.ss-col-price {
+	text-align: right;
+}
+/* Price values stay on one line; headers may wrap (e.g. "Pinnacle Trailers"). */
+.ss-inventory-table td.ss-col-price {
+	white-space: nowrap;
+}
+.ss-inventory-table th.ss-col-price {
+	white-space: normal;
+	word-break: break-word;
+}
+.ss-inventory-table th.ss-col-price a {
+	justify-content: flex-end;
+	width: 100%;
+}
+
+/* Emphasize the Retail column a touch so the dealer prices read as derived from it. */
+.ss-inventory-table td.ss-col-price-retail {
+	font-weight: 600;
+}
+
+/* Price filter toolbar group. */
+.ss-price-controls {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.ss-price-input {
+	width: 80px;
+}
+.ss-price-dash {
+	color: #646970;
+}
+.ss-price-hint {
+	display: block;
+	margin-top: 4px;
+	font-size: 11px;
+	color: #646970;
+	text-transform: none;
+	letter-spacing: normal;
+	font-weight: 400;
 }

@@ -1,7 +1,7 @@
 # Inventory Reporter
 
 **Plugin slug:** `ss-inventory-reporter`
-**Version:** 1.3.3
+**Version:** 1.4.1
 **Author:** Humanear, Inc.
 **Requires:** WordPress 6.0+, WooCommerce (current stable), PHP 8.0+
 
@@ -105,6 +105,22 @@ Typical flow: pick a category (e.g. *Roll Tubes*) → **Apply Filters** → open
 
 ---
 
+## Dealer price columns
+
+The report shows a **Retail** column (the product's regular price) plus one column per dealer role — **Bronze**, **Platinum**, and **Pinnacle Trailers** — each sortable and included in the CSV export.
+
+Prices come from the **Role Based Pricing for WooCommerce** plugin's per-product rules (stored as per-role `_role_base_price_{role}` meta) and are computed for every adjustment type it supports: fixed price, fixed increase/decrease, and percentage increase/decrease. A product with no dealer rule for a tier simply shows its retail price there.
+
+Only the **single-unit base price** is shown. Quantity-tier rules (minimum quantity above 1) and date-limited rules that aren't currently in effect are treated as not applicable, so those products show retail for that tier.
+
+The roles and the meta key prefix are configurable for other stores via the `ss_inv_role_price_roles` and `ss_inv_role_price_meta_prefix` filters.
+
+### Price filter
+
+Use the **Price Filter** control in the toolbar: pick a tier (Retail or a dealer role) from the dropdown, then set a **Min** and/or **Max** — e.g. "Bronze between $50 and $200." Products with no price for the chosen tier are excluded while the filter is active. It runs in PHP on the cached data (instant) and carries through sorting, pagination, and the CSV export.
+
+---
+
 ## Sorting
 
 Click any column header to sort the table by that column. An arrow appears on the active column (▲ ascending, ▼ descending); click the same header again to flip the direction. Sorting applies across the **entire** result set, not just the visible page, and resets you to page 1.
@@ -121,8 +137,8 @@ Click **Export to CSV** in the filter toolbar. The export downloads **all rows m
 
 - Filename: `YYYY.MM.DD-{site-name}-inventory-report.csv` — e.g. `2026.06.24-sioux-city-tarp-inventory-report.csv` (the site-name portion is derived automatically from your WordPress Site Title).
 - UTF-8 encoded with BOM (opens correctly in Excel without manual import steps).
-- Column order: Product Name, SKU, Type, Category, Stock Status, Stock Qty, Units Sold (period), Last Sale Date.
-- **CSV injection safe** — leading `=`, `+`, `-`, `@` characters are stripped from all cell values.
+- Column order: Product Name, SKU, Type, Category, Retail, Bronze, Platinum, Pinnacle Trailers, Stock Status, Stock Qty, Units Sold (period), Last Sale Date.
+- **CSV injection safe** — a value beginning with a formula trigger (`=`, `+`, `-`, `@`, tab, or carriage return) is prefixed with a single quote, neutralizing it while preserving the value.
 
 ---
 

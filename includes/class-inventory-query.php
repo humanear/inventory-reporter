@@ -88,11 +88,12 @@ class SS_Inventory_Query {
 		//  - paged: the full (all pages) result is cached; pagination is done in PHP.
 		//  - refresh_cache: this is the instruction to BUST the cache, not part of the data key.
 		$cache_filters = $filters;
-		// 'orderby', 'order', 'hide_zero_sold' and 'sku' are excluded too: these are all
-		// applied in PHP AFTER the cache is read (see sort_rows() / filter_out_zero_sold()
-		// / filter_by_skus()), so sorting, the hide-zero toggle, and the SKU multi-select
-		// all share ONE cached data set per category/date/stock/search combination instead
-		// of triggering fresh DB queries.
+		// 'orderby', 'order', 'hide_zero_sold', 'sku' and the price filter (tier/min/max)
+		// are excluded too: these are all applied in PHP AFTER the cache is read (see
+		// sort_rows() / filter_out_zero_sold() / filter_by_skus() / filter_by_price()), so
+		// sorting, the toggles, the SKU multi-select and the price range all share ONE
+		// cached data set per category/date/stock/search combination instead of triggering
+		// fresh DB queries.
 		unset(
 			$cache_filters['paged'],
 			$cache_filters['refresh_cache'],
@@ -100,7 +101,10 @@ class SS_Inventory_Query {
 			$cache_filters['orderby'],
 			$cache_filters['order'],
 			$cache_filters['hide_zero_sold'],
-			$cache_filters['sku']
+			$cache_filters['sku'],
+			$cache_filters['price_tier'],
+			$cache_filters['price_min'],
+			$cache_filters['price_max']
 		);
 		$cache_key = 'ss_inv_products_' . md5( serialize( $cache_filters ) );
 
@@ -219,6 +223,12 @@ class SS_Inventory_Query {
 			$sales_map = $this->fetch_sales( $all_product_ids, $filters['date_from'], $filters['date_to'] );
 		}
 
+		// Step 4.5: Batch-fetch per-role dealer prices keyed by product/variation ID.
+		$role_prices_map = array(); // [ product_id => [ role_slug => rule_array ] ]
+		if ( ! empty( $all_product_ids ) ) {
+			$role_prices_map = $this->fetch_role_prices( $all_product_ids );
+		}
+
 		// Step 5: Merge all data into final row objects.
 		$merged = array();
 		foreach ( $raw_rows as $row ) {
@@ -246,7 +256,20 @@ class SS_Inventory_Query {
 			$units_sold = isset( $sales['units_sold'] ) ? (int) $sales['units_sold'] : 0;
 			$last_sale  = isset( $sales['last_sale'] )  ? $sales['last_sale']        : '';
 
-			$merged[] = (object) array(
+			// --- Price columns: Retail + one per dealer role. ---
+			// Base price for computations: the regular (retail) price. Fall back to the
+			// active price only if a product has no explicit regular price set.
+			$base_price = null;
+			if ( '' !== $row->regular_price && is_numeric( $row->regular_price ) ) {
+				$base_price = (float) $row->regular_price;
+			} elseif ( '' !== $row->active_price && is_numeric( $row->active_price ) ) {
+				$base_price = (float) $row->active_price;
+			}
+
+			// Per-role dealer rules for THIS product/variation: [ role_slug => rule_array ].
+			$role_rules = isset( $role_prices_map[ $product_id ] ) ? $role_prices_map[ $product_id ] : array();
+
+			$row_data = array(
 				'product_id'   => $product_id,
 				'parent_id'    => $parent_id,
 				'product_name' => $row->product_name,
@@ -258,7 +281,20 @@ class SS_Inventory_Query {
 				'categories'   => $categories,
 				'units_sold'   => $units_sold,
 				'last_sale'    => $last_sale,
+				'price_retail' => $base_price,
 			);
+
+			// One computed price per configured role, stored as price_{roleslug}.
+			foreach ( self::get_role_price_map() as $role_slug => $role_label ) {
+				if ( null === $base_price ) {
+					$row_data[ 'price_' . $role_slug ] = null;
+				} else {
+					$rule = isset( $role_rules[ $role_slug ] ) ? $role_rules[ $role_slug ] : null;
+					$row_data[ 'price_' . $role_slug ] = self::compute_role_price( $base_price, $rule );
+				}
+			}
+
+			$merged[] = (object) $row_data;
 		}
 
 		// Sort: alphabetical by product_name, then type_string (to group variations nicely).
@@ -298,6 +334,8 @@ class SS_Inventory_Query {
 
 		// Base columns selected in the query.
 		// stock_qty and manage_stock are kept separate here; null-coalescing happens in PHP.
+		// regular_price / active_price feed the price columns (the per-role dealer prices
+		// are fetched separately in fetch_role_prices() and merged in run_product_query()).
 		$sql_parts = array(
 			'select' => "
 				SELECT
@@ -310,16 +348,20 @@ class SS_Inventory_Query {
 					COALESCE( sku_m.meta_value,  '' )        AS sku,
 					COALESCE( ss_m.meta_value,   'instock' ) AS stock_status,
 					COALESCE( sq_m.meta_value,   '' )        AS stock_qty,
-					COALESCE( ms_m.meta_value,   'no' )      AS manage_stock
+					COALESCE( ms_m.meta_value,   'no' )      AS manage_stock,
+					COALESCE( rp_m.meta_value,   '' )        AS regular_price,
+					COALESCE( pr_m.meta_value,   '' )        AS active_price
 			",
 			'from' => "
 				FROM      {$db->posts}        p
-				LEFT JOIN {$db->posts}        pp   ON p.post_parent = pp.ID
-				                                   AND pp.post_status = 'publish'
-				LEFT JOIN {$db->postmeta}     sku_m ON p.ID = sku_m.post_id   AND sku_m.meta_key = '_sku'
-				LEFT JOIN {$db->postmeta}     ss_m  ON p.ID = ss_m.post_id    AND ss_m.meta_key  = '_stock_status'
-				LEFT JOIN {$db->postmeta}     sq_m  ON p.ID = sq_m.post_id    AND sq_m.meta_key  = '_stock'
-				LEFT JOIN {$db->postmeta}     ms_m  ON p.ID = ms_m.post_id    AND ms_m.meta_key  = '_manage_stock'
+				LEFT JOIN {$db->posts}        pp     ON p.post_parent = pp.ID
+				                                     AND pp.post_status = 'publish'
+				LEFT JOIN {$db->postmeta}     sku_m  ON p.ID = sku_m.post_id  AND sku_m.meta_key  = '_sku'
+				LEFT JOIN {$db->postmeta}     ss_m   ON p.ID = ss_m.post_id   AND ss_m.meta_key   = '_stock_status'
+				LEFT JOIN {$db->postmeta}     sq_m   ON p.ID = sq_m.post_id   AND sq_m.meta_key   = '_stock'
+				LEFT JOIN {$db->postmeta}     ms_m   ON p.ID = ms_m.post_id   AND ms_m.meta_key   = '_manage_stock'
+				LEFT JOIN {$db->postmeta}     rp_m   ON p.ID = rp_m.post_id   AND rp_m.meta_key   = '_regular_price'
+				LEFT JOIN {$db->postmeta}     pr_m   ON p.ID = pr_m.post_id   AND pr_m.meta_key   = '_price'
 			",
 		);
 
@@ -689,6 +731,71 @@ class SS_Inventory_Query {
 		return $sales_map;
 	}
 
+	/**
+	 * Batch-fetch per-role dealer pricing rules for a set of product/variation IDs.
+	 *
+	 * The Role Based Pricing plugin stores each role's rule under its own meta key,
+	 * '{prefix}{role_slug}' (e.g. '_role_base_price_bronze'), as a DOUBLE-serialized
+	 * array (the plugin serializes the array, then WordPress serializes it again on
+	 * save), so each value is unserialized twice.
+	 *
+	 * @param int[] $product_ids Product/variation IDs to look up.
+	 * @return array [ product_id => [ role_slug => rule_array ] ]
+	 */
+	private function fetch_role_prices( $product_ids ) {
+		$db    = $this->wpdb;
+		$roles = self::get_role_price_map();
+
+		if ( empty( $product_ids ) || empty( $roles ) ) {
+			return array();
+		}
+
+		// Build the exact meta keys to fetch: prefix + each role slug.
+		$prefix    = self::get_role_price_meta_prefix();
+		$meta_keys = array();
+		foreach ( array_keys( $roles ) as $slug ) {
+			$meta_keys[] = $prefix . $slug;
+		}
+
+		$product_ids = array_map( 'intval', $product_ids );
+		$id_ph       = implode( ', ', array_fill( 0, count( $product_ids ), '%d' ) );
+		$key_ph      = implode( ', ', array_fill( 0, count( $meta_keys ), '%s' ) );
+
+		$sql = "SELECT post_id, meta_key, meta_value
+				FROM   {$db->postmeta}
+				WHERE  post_id  IN ( {$id_ph} )
+				AND    meta_key IN ( {$key_ph} )";
+
+		$params = array_merge( $product_ids, $meta_keys );
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- placeholders only.
+		$prepared = $db->prepare( $sql, ...$params );
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
+		$rows = $db->get_results( $prepared );
+
+		if ( empty( $rows ) ) {
+			return array();
+		}
+
+		$prefix_len = strlen( $prefix );
+		$map        = array();
+
+		foreach ( $rows as $r ) {
+			$pid  = (int) $r->post_id;
+			$slug = substr( $r->meta_key, $prefix_len ); // strip prefix → role slug
+
+			// Values are DOUBLE-serialized, so unserialize twice. maybe_unserialize() is
+			// safe on already-decoded values, so this is harmless if only single-encoded.
+			$rule = maybe_unserialize( maybe_unserialize( $r->meta_value ) );
+
+			if ( is_array( $rule ) ) {
+				$map[ $pid ][ $slug ] = $rule;
+			}
+		}
+
+		return $map;
+	}
+
 	// ============================================================
 	// SUMMARY METRICS
 	// ============================================================
@@ -766,16 +873,18 @@ class SS_Inventory_Query {
 		// Direction multiplier: 1 for ascending, -1 for descending.
 		$dir = ( 'desc' === strtolower( (string) $order ) ) ? -1 : 1;
 
-		// Which columns get numeric vs. date treatment.
+		// Which columns get numeric vs. date treatment. Every price_* column (Retail and
+		// each dealer role) is numeric too.
 		$numeric_cols = array( 'stock_qty', 'units_sold' );
+		$is_numeric   = in_array( $orderby, $numeric_cols, true ) || 0 === strpos( (string) $orderby, 'price_' );
 		$date_cols    = array( 'last_sale' );
 
-		usort( $rows, function ( $a, $b ) use ( $orderby, $dir, $numeric_cols, $date_cols ) {
+		usort( $rows, function ( $a, $b ) use ( $orderby, $dir, $is_numeric, $date_cols ) {
 			$va = isset( $a->$orderby ) ? $a->$orderby : null;
 			$vb = isset( $b->$orderby ) ? $b->$orderby : null;
 
 			// --- Numeric columns ---
-			if ( in_array( $orderby, $numeric_cols, true ) ) {
+			if ( $is_numeric ) {
 				$a_empty = ( null === $va || '' === $va );
 				$b_empty = ( null === $vb || '' === $vb );
 				// Empty values always last (intentionally NOT multiplied by $dir).
@@ -894,6 +1003,148 @@ class SS_Inventory_Query {
 		return array_values( array_filter( $rows, function ( $row ) use ( $wanted ) {
 			$sku = isset( $row->sku ) ? (string) $row->sku : '';
 			return '' !== $sku && isset( $wanted[ $sku ] );
+		} ) );
+	}
+
+	// ============================================================
+	// ROLE-BASED PRICING (dealer-level prices)
+	// ============================================================
+
+	/**
+	 * The dealer roles to show as price columns: role slug => display label, in order.
+	 *
+	 * Defaults match this store (Addify "Role Based Pricing for WooCommerce"). Override
+	 * via the 'ss_inv_role_price_roles' filter to adapt to a different store's roles.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function get_role_price_map() {
+		return apply_filters( 'ss_inv_role_price_roles', array(
+			'bronze'            => 'Bronze',
+			'platinum'          => 'Platinum',
+			'pinnacle_trailers' => 'Pinnacle Trailers',
+		) );
+	}
+
+	/**
+	 * The post-meta key PREFIX for per-role pricing rules. Each role stores its rule
+	 * under {prefix}{role_slug} — e.g. '_role_base_price_bronze' (Addify). The value is
+	 * a double-serialized array. Override the prefix via 'ss_inv_role_price_meta_prefix'.
+	 *
+	 * @return string
+	 */
+	public static function get_role_price_meta_prefix() {
+		return (string) apply_filters( 'ss_inv_role_price_meta_prefix', '_role_base_price_' );
+	}
+
+	/**
+	 * All price columns in display order: tier key => label. Always starts with
+	 * 'retail' (the regular price), then one entry per configured dealer role. The
+	 * row property for each tier is 'price_' . $key (e.g. price_retail, price_bronze).
+	 *
+	 * @return array<string,string>
+	 */
+	public static function get_price_columns() {
+		return array_merge( array( 'retail' => __( 'Retail', 'ss-inventory-reporter' ) ), self::get_role_price_map() );
+	}
+
+	/**
+	 * Compute one role's price from the regular price and that role's rule.
+	 *
+	 * Mirrors the Addify plugin's adjustment types. Returns the regular price unchanged
+	 * when there is no active rule for the role, so a product with no dealer override
+	 * simply shows retail for that tier.
+	 *
+	 * Only the single-unit base price is computed: quantity-tier rules (min_qty > 1) and
+	 * rules outside their start/end date window are treated as not currently applicable.
+	 *
+	 * @param float      $regular The product's regular (retail) price.
+	 * @param array|null $rule    The role's rule array, or null if none.
+	 * @return float The computed price, rounded to 2 decimals.
+	 */
+	public static function compute_role_price( $regular, $rule ) {
+		if ( ! is_array( $rule ) ) {
+			return $regular;
+		}
+
+		$type    = isset( $rule['discount_type'] )  ? $rule['discount_type']  : '';
+		$value   = isset( $rule['discount_value'] ) ? $rule['discount_value'] : '';
+		$replace = isset( $rule['replace_orignal_price'] ) ? $rule['replace_orignal_price'] : 'yes';
+
+		// No usable rule → retail. ('replace_orignal_price' = 'no' means the rule is off.)
+		if ( '' === $type || '' === $value || ! is_numeric( $value ) || 'no' === $replace ) {
+			return $regular;
+		}
+
+		// Quantity-tier rule (kicks in above 1 unit) → show retail as the base price.
+		$min_qty = isset( $rule['min_qty'] ) ? $rule['min_qty'] : '';
+		if ( '' !== $min_qty && (int) $min_qty > 1 ) {
+			return $regular;
+		}
+
+		// Date-limited rule that is not currently in effect → retail.
+		$today = current_time( 'Y-m-d' );
+		$start = isset( $rule['start_date'] ) ? trim( (string) $rule['start_date'] ) : '';
+		$end   = isset( $rule['end_date'] )   ? trim( (string) $rule['end_date'] )   : '';
+		if ( ( '' !== $start && $today < $start ) || ( '' !== $end && $today > $end ) ) {
+			return $regular;
+		}
+
+		$value = (float) $value;
+		switch ( $type ) {
+			case 'fixed_price':         $price = $value;                          break;
+			case 'fixed_decrease':      $price = $regular - $value;               break;
+			case 'fixed_increase':      $price = $regular + $value;               break;
+			case 'percentage_decrease': $price = $regular * ( 1 - $value / 100 ); break;
+			case 'percentage_increase': $price = $regular * ( 1 + $value / 100 ); break;
+			default:                    return $regular; // Unknown type — don't guess.
+		}
+
+		if ( $price < 0 ) {
+			$price = 0;
+		}
+		return round( $price, 2 );
+	}
+
+	/**
+	 * Keep only rows whose price for the chosen tier falls within [min, max].
+	 *
+	 * Applied in PHP (post-cache) like the SKU and hide-zero filters. Rows with no price
+	 * for the chosen tier are excluded whenever a min or max bound is set.
+	 *
+	 * @param array  $rows Product row objects.
+	 * @param string $tier Tier key ('retail' or a role slug). Empty = no price filter.
+	 * @param string $min  Minimum price, or '' for no minimum.
+	 * @param string $max  Maximum price, or '' for no maximum.
+	 * @return array Filtered, re-indexed rows.
+	 */
+	public static function filter_by_price( $rows, $tier, $min, $max ) {
+		if ( ! is_array( $rows ) || '' === $tier ) {
+			return $rows;
+		}
+		$has_min = ( '' !== $min && is_numeric( $min ) );
+		$has_max = ( '' !== $max && is_numeric( $max ) );
+		if ( ! $has_min && ! $has_max ) {
+			return $rows; // No bounds set — nothing to filter.
+		}
+
+		$prop  = 'price_' . $tier;
+		$min_f = $has_min ? (float) $min : null;
+		$max_f = $has_max ? (float) $max : null;
+
+		return array_values( array_filter( $rows, function ( $row ) use ( $prop, $min_f, $max_f ) {
+			$val = isset( $row->$prop ) ? $row->$prop : null;
+			if ( null === $val || '' === $val ) {
+				return false; // No price for this tier — excluded while filtering.
+			}
+			$val = (float) $val;
+			if ( null !== $min_f && $val < $min_f ) {
+				return false;
+			}
+			if ( null !== $max_f && $val > $max_f ) {
+				return false;
+			}
+			return true;
 		} ) );
 	}
 }

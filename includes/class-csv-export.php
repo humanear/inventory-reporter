@@ -101,6 +101,16 @@ class SS_CSV_Export {
 			$all_rows = SS_Inventory_Query::filter_out_zero_sold( $all_rows );
 		}
 
+		// Apply the price range filter (tier + min/max) if set, matching the screen.
+		if ( ! empty( $export_filters['price_tier'] ) ) {
+			$all_rows = SS_Inventory_Query::filter_by_price(
+				$all_rows,
+				$export_filters['price_tier'],
+				isset( $export_filters['price_min'] ) ? $export_filters['price_min'] : '',
+				isset( $export_filters['price_max'] ) ? $export_filters['price_max'] : ''
+			);
+		}
+
 		// Apply the same column sort the user is viewing on screen, so the exported
 		// file is ordered identically. Defaults are used if sort keys are missing.
 		$export_orderby = isset( $export_filters['orderby'] ) ? $export_filters['orderby'] : 'product_name';
@@ -141,18 +151,25 @@ class SS_CSV_Export {
 		// The BOM (\xEF\xBB\xBF) tells Excel this is a UTF-8 CSV file.
 		fwrite( $output, "\xEF\xBB\xBF" );
 
-		// Write the header row.
-		// Column order matches Section 8.1 of the requirements exactly.
+		// Price columns (tier key => label): Retail + one per dealer role.
+		$price_columns = SS_Inventory_Query::get_price_columns();
+
+		// Write the header row. Price columns sit just after Category.
 		$headers = array(
-			__( 'Product Name',                                              'ss-inventory-reporter' ),
-			__( 'SKU',                                                       'ss-inventory-reporter' ),
-			__( 'Type',                                                      'ss-inventory-reporter' ),
-			__( 'Category',                                                  'ss-inventory-reporter' ),
-			__( 'Stock Status',                                              'ss-inventory-reporter' ),
-			__( 'Stock Qty',                                                 'ss-inventory-reporter' ),
-			sprintf( __( 'Units Sold (%s)', 'ss-inventory-reporter' ), $period_label ),
-			__( 'Last Sale Date',                                            'ss-inventory-reporter' ),
+			__( 'Product Name', 'ss-inventory-reporter' ),
+			__( 'SKU',          'ss-inventory-reporter' ),
+			__( 'Type',         'ss-inventory-reporter' ),
+			__( 'Category',     'ss-inventory-reporter' ),
 		);
+		foreach ( $price_columns as $price_label ) {
+			$headers[] = $price_label;
+		}
+		$headers = array_merge( $headers, array(
+			__( 'Stock Status', 'ss-inventory-reporter' ),
+			__( 'Stock Qty',    'ss-inventory-reporter' ),
+			sprintf( __( 'Units Sold (%s)', 'ss-inventory-reporter' ), $period_label ),
+			__( 'Last Sale Date', 'ss-inventory-reporter' ),
+		) );
 
 		// SECURITY: Even header values are passed through the CSV cell sanitizer
 		// (they are developer-controlled strings, but defence in depth is worth it).
@@ -165,16 +182,27 @@ class SS_CSV_Export {
 				$row->sku,
 				$row->type_string,
 				$row->categories,
+			);
+
+			// Price columns: raw numeric values with 2 decimals (spreadsheet-friendly),
+			// blank when a tier has no price for this product.
+			foreach ( array_keys( $price_columns ) as $tier_key ) {
+				$prop = 'price_' . $tier_key;
+				$val  = isset( $row->$prop ) ? $row->$prop : null;
+				$csv_row[] = ( null !== $val && '' !== $val ) ? number_format( (float) $val, 2, '.', '' ) : '';
+			}
+
+			$csv_row = array_merge( $csv_row, array(
 				$this->format_stock_status( $row->stock_status ),
 				( null !== $row->stock_qty ) ? intval( $row->stock_qty ) : '',
 				intval( $row->units_sold ),
 				$row->last_sale ?: '',
-			);
+			) );
 
 			// === SECURITY 10.6: CSV injection prevention. ===
-			// Each cell value is passed through sanitize_csv_cell() which strips
-			// any leading '=', '+', '-', '@' characters. These characters can
-			// trigger formula execution in spreadsheet applications if left intact.
+			// Each cell is passed through sanitize_csv_cell(), which prefixes a single
+			// quote when a value begins with a formula trigger (= + - @, tab, CR) so it
+			// cannot execute as a formula in a spreadsheet app.
 			$sanitized_row = array_map( array( $this, 'sanitize_csv_cell' ), $csv_row );
 
 			fputcsv( $output, $sanitized_row );

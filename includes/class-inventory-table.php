@@ -82,6 +82,16 @@ class SS_Inventory_Table {
 			$all_rows = SS_Inventory_Query::filter_out_zero_sold( $all_rows );
 		}
 
+		// DISPLAY filter: price range on a chosen tier (Retail or a dealer role).
+		if ( is_array( $all_rows ) && ! empty( $filters['price_tier'] ) ) {
+			$all_rows = SS_Inventory_Query::filter_by_price(
+				$all_rows,
+				$filters['price_tier'],
+				isset( $filters['price_min'] ) ? $filters['price_min'] : '',
+				isset( $filters['price_max'] ) ? $filters['price_max'] : ''
+			);
+		}
+
 		// Apply the user-selected column sort to the FULL set BEFORE paginating, so
 		// sorting spans every page (not just the visible one). Display order only —
 		// this runs in PHP and does not re-query the database.
@@ -327,6 +337,29 @@ class SS_Inventory_Table {
 							value="<?php echo esc_attr( $filters['search'] ); ?>">
 					</div>
 
+					<?php /* ---- PRICE FILTER (tier + min/max range) ---- */ ?>
+					<div class="ss-filter-group ss-filter-price">
+						<label for="ss-price-tier"><?php esc_html_e( 'Price Filter', 'ss-inventory-reporter' ); ?></label>
+						<div class="ss-price-controls">
+							<select id="ss-price-tier" name="price_tier" class="ss-price-tier">
+								<option value=""><?php esc_html_e( '— Off —', 'ss-inventory-reporter' ); ?></option>
+								<?php foreach ( SS_Inventory_Query::get_price_columns() as $ptier => $plabel ) : ?>
+									<option value="<?php echo esc_attr( $ptier ); ?>" <?php selected( $filters['price_tier'], $ptier ); ?>>
+										<?php echo esc_html( $plabel ); ?>
+									</option>
+								<?php endforeach; ?>
+							</select>
+							<input type="number" step="0.01" min="0" name="price_min" class="ss-price-input"
+								placeholder="<?php esc_attr_e( 'Min', 'ss-inventory-reporter' ); ?>"
+								value="<?php echo esc_attr( $filters['price_min'] ); ?>">
+							<span class="ss-price-dash">&ndash;</span>
+							<input type="number" step="0.01" min="0" name="price_max" class="ss-price-input"
+								placeholder="<?php esc_attr_e( 'Max', 'ss-inventory-reporter' ); ?>"
+								value="<?php echo esc_attr( $filters['price_max'] ); ?>">
+						</div>
+						<span class="ss-price-hint"><?php esc_html_e( 'Pick a tier, then set a min and/or max.', 'ss-inventory-reporter' ); ?></span>
+					</div>
+
 					<?php /* ---- HIDE ZERO-SALES TOGGLE ---- */ ?>
 					<div class="ss-filter-group ss-filter-checkbox">
 						<label class="ss-checkbox-label">
@@ -441,6 +474,11 @@ class SS_Inventory_Table {
 			$period_label
 		);
 
+		// Price columns (tier key => label): Retail + one per dealer role. Rendered just
+		// after the Category column. $colspan spans the whole table for the empty-state row.
+		$price_columns = SS_Inventory_Query::get_price_columns();
+		$colspan       = 8 + count( $price_columns );
+
 		// "Clear" link for the SKU dropdown: the current view with the SKU selection
 		// removed (keeps every other filter + the active sort, returns to page 1).
 		$sku_clear_args = $this->build_filter_query_args( $filters );
@@ -467,6 +505,10 @@ class SS_Inventory_Table {
 					$this->sortable_th( 'sku',          __( 'SKU', 'ss-inventory-reporter' ),           'ss-col-sku',       $filters, $nonce_value );
 					$this->sortable_th( 'type_string',  __( 'Type', 'ss-inventory-reporter' ),          'ss-col-type',      $filters, $nonce_value );
 					$this->sortable_th( 'categories',   __( 'Category', 'ss-inventory-reporter' ),      'ss-col-cat',       $filters, $nonce_value );
+					// Price columns: Retail + each dealer role (sortable, numeric, right-aligned).
+					foreach ( $price_columns as $ptier => $plabel ) {
+						$this->sortable_th( 'price_' . $ptier, $plabel, 'ss-col-price ss-col-price-' . sanitize_html_class( $ptier ), $filters, $nonce_value );
+					}
 					$this->sortable_th( 'stock_status', __( 'Stock Status', 'ss-inventory-reporter' ),  'ss-col-status',    $filters, $nonce_value );
 					$this->sortable_th( 'stock_qty',    __( 'Stock Qty', 'ss-inventory-reporter' ),     'ss-col-qty',       $filters, $nonce_value );
 					$this->sortable_th( 'units_sold',   $units_sold_label,                              'ss-col-sold',      $filters, $nonce_value );
@@ -532,6 +574,9 @@ class SS_Inventory_Table {
 					</th>
 					<th class="ss-col-type"></th>
 					<th class="ss-col-cat"></th>
+					<?php foreach ( array_keys( $price_columns ) as $ptier ) : ?>
+						<th class="ss-col-price ss-col-price-<?php echo esc_attr( sanitize_html_class( $ptier ) ); ?>"></th>
+					<?php endforeach; ?>
 					<th class="ss-col-status"></th>
 					<th class="ss-col-qty"></th>
 					<th class="ss-col-sold"></th>
@@ -541,7 +586,7 @@ class SS_Inventory_Table {
 			<tbody>
 				<?php if ( empty( $rows ) ) : ?>
 					<tr class="ss-empty-row">
-						<td colspan="8" class="ss-no-results-cell">
+						<td colspan="<?php echo (int) $colspan; ?>" class="ss-no-results-cell">
 							<?php esc_html_e( 'No products found matching your filters.', 'ss-inventory-reporter' ); ?>
 						</td>
 					</tr>
@@ -561,6 +606,14 @@ class SS_Inventory_Table {
 
 						<?php /* Categories — developer-assembled from DB values, still escaped. */ ?>
 						<td class="ss-col-cat"><?php echo esc_html( $row->categories ?: '—' ); ?></td>
+
+						<?php /* Price columns: Retail + each dealer role. wc_price() is safe HTML. */ ?>
+						<?php foreach ( array_keys( $price_columns ) as $ptier ) : ?>
+							<?php $pprop = 'price_' . $ptier; ?>
+							<td class="ss-col-price ss-col-price-<?php echo esc_attr( sanitize_html_class( $ptier ) ); ?>">
+								<?php echo wp_kses_post( $this->format_price( isset( $row->$pprop ) ? $row->$pprop : null ) ); ?>
+							</td>
+						<?php endforeach; ?>
 
 						<?php /* Stock Status — display with a CSS class for colour-coding. */ ?>
 						<td class="ss-col-status">
@@ -598,6 +651,9 @@ class SS_Inventory_Table {
 					<th scope="col"><?php esc_html_e( 'SKU', 'ss-inventory-reporter' ); ?></th>
 					<th scope="col"><?php esc_html_e( 'Type', 'ss-inventory-reporter' ); ?></th>
 					<th scope="col"><?php esc_html_e( 'Category', 'ss-inventory-reporter' ); ?></th>
+					<?php foreach ( $price_columns as $plabel ) : ?>
+						<th scope="col"><?php echo esc_html( $plabel ); ?></th>
+					<?php endforeach; ?>
 					<th scope="col"><?php esc_html_e( 'Stock Status', 'ss-inventory-reporter' ); ?></th>
 					<th scope="col"><?php esc_html_e( 'Stock Qty', 'ss-inventory-reporter' ); ?></th>
 					<th scope="col"><?php echo esc_html( sprintf( __( 'Units Sold (%s)', 'ss-inventory-reporter' ), $period_label ) ); ?></th>
@@ -606,6 +662,20 @@ class SS_Inventory_Table {
 			</tfoot>
 		</table>
 		<?php
+	}
+
+	/**
+	 * Format a price for on-screen display using WooCommerce currency formatting.
+	 * Returns an em dash for null/blank (e.g. a product with no price for that tier).
+	 *
+	 * @param float|null $val The price, or null.
+	 * @return string HTML (a wc_price span) or an em dash entity.
+	 */
+	private function format_price( $val ) {
+		if ( null === $val || '' === $val ) {
+			return '&mdash;';
+		}
+		return wc_price( (float) $val );
 	}
 
 	// ============================================================
@@ -744,6 +814,17 @@ class SS_Inventory_Table {
 		// Carry the "hide 0 units sold" toggle when on.
 		if ( ! empty( $filters['hide_zero_sold'] ) ) {
 			$args['hide_zero_sold'] = '1';
+		}
+
+		// Carry the price filter (tier + min/max) when a tier is chosen.
+		if ( ! empty( $filters['price_tier'] ) ) {
+			$args['price_tier'] = $filters['price_tier'];
+			if ( isset( $filters['price_min'] ) && '' !== $filters['price_min'] ) {
+				$args['price_min'] = $filters['price_min'];
+			}
+			if ( isset( $filters['price_max'] ) && '' !== $filters['price_max'] ) {
+				$args['price_max'] = $filters['price_max'];
+			}
 		}
 
 		return $args;

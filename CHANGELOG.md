@@ -5,6 +5,20 @@ All notable changes to **Inventory Reporter** are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2026-07-16
+### Added
+- Dealer price columns: a **Retail** column plus one per dealer role (**Bronze**,
+  **Platinum**, **Pinnacle Trailers**), computed from the Role Based Pricing for
+  WooCommerce plugin's per-product rules (per-role `_role_base_price_{role}` meta,
+  double-serialized). Handles all adjustment types (fixed price, fixed
+  increase/decrease, percentage increase/decrease). Columns are sortable and
+  included in the CSV export.
+- Price filter: choose a tier (Retail or a dealer role) and set a min and/or max
+  price. Runs in PHP on the cached data and carries through sorting, pagination,
+  and the CSV export.
+- `ss_inv_role_price_roles` and `ss_inv_role_price_meta_prefix` filters so other
+  stores can adapt the role labels and pricing meta key prefix.
+
 ## [1.3.3] - 2026-06-25
 ### Security
 - Hardened the CSV export against formula/CSV injection: a cell that begins with
